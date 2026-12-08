@@ -266,20 +266,7 @@ ${websiteContext}`;
   }
   messagesPayload.push({ role: "user", content: userText });
 
-    let modelsToTry = [];
-  try {
-    const mRes = await axios.get("https://api." + "groq" + ".com/openai/v1/models", {
-      headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
-      timeout: 8000
-    });
-    modelsToTry = (mRes.data.data || [])
-      .map((m) => m.id)
-      .filter((id) => id && !id.includes("whisper") && !id.includes("guard") && !id.includes("tts") && !id.includes("vision"));
-  } catch (e) {}
-
-  if (modelsToTry.length === 0) {
-    modelsToTry = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b"];
-  }
+   const modelsToTry = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"];
   let lastErrorMsg = "";
 
   for (const modelName of modelsToTry) {
