@@ -259,46 +259,49 @@ ${websiteContext}`;
     return "सर्वर पर API Key सेट नहीं है। कृपया Render Dashboard में GROQ_API_KEY जोड़ें।";
   }
 
-  try {
-    const bestModel = await getBestGroqModel();
-    const chatUrl = "https://api." + "groq" + ".com/openai/v1/chat/completions";
+  const chatUrl = "https://api." + "groq" + ".com/openai/v1/chat/completions";
+  const messagesPayload = [{ role: "system", content: systemPrompt }];
+  for (const h of history.slice(-6)) {
+    messagesPayload.push({ role: h.role, content: h.content });
+  }
+  messagesPayload.push({ role: "user", content: userText });
 
-    const messagesPayload = [{ role: "system", content: systemPrompt }];
-    for (const h of history.slice(-6)) {
-      messagesPayload.push({ role: h.role, content: h.content });
-    }
-    messagesPayload.push({ role: "user", content: userText });
+  const modelsToTry = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"];
+  let lastErrorMsg = "";
 
-    const res = await axios.post(
-      chatUrl,
-      {
-        model: bestModel,
-        temperature: 0.25,
-        max_tokens: 650,
-        messages: messagesPayload
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${GROQ_API_KEY}`,
-          "Content-Type": "application/json"
+  for (const modelName of modelsToTry) {
+    try {
+      const res = await axios.post(
+        chatUrl,
+        {
+          model: modelName,
+          temperature: 0.25,
+          max_tokens: 650,
+          messages: messagesPayload
         },
-        timeout: 22000
-      }
-    );
+        {
+          headers: {
+            Authorization: `Bearer ${GROQ_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          timeout: 20000
+        }
+      );
 
-    if (res.data && res.data.choices && res.data.choices[0]) {
-      return res.data.choices[0].message.content.trim();
+      if (res.data && res.data.choices && res.data.choices[0]) {
+        return res.data.choices[0].message.content.trim();
+      }
+    } catch (err) {
+      const status = err.response ? err.response.status : "NET";
+      const msg =
+        err.response && err.response.data && err.response.data.error
+          ? err.response.data.error.message
+          : err.message;
+      lastErrorMsg = `[${status}] ${msg}`;
     }
-  } catch (err) {
-    const errDetail =
-      err.response && err.response.data && err.response.data.error
-        ? err.response.data.error.message
-        : err.message;
-    console.log("Groq Error:", errDetail);
-    return "अभी जानकारी प्राप्त करने में क्षणिक रुकावट आई है, कृपया अपना सवाल एक बार फिर पूछें।";
   }
 
-  return "कृपया अपना सवाल एक बार फिर लिखें।";
+  return `तकनीकी कारण: ${lastErrorMsg}`;
 }
 
 app.post("/web-chat", async (req, res) => {
