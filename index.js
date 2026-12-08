@@ -114,11 +114,40 @@ async function fetchMargSutraPages() {
   return cachedPages;
 }
 
+async function searchOutsideWeb(queryText) {
+  try {
+    const cleanQuery = `${queryText} Rajasthan India exam education academy`.trim();
+    const searchUrl = "https://html." + "duckduckgo" + ".com/html/?q=" + encodeURIComponent(cleanQuery);
+    const res = await axios.get(searchUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+      },
+      timeout: 7000
+    });
+
+    const snippets = [];
+    const snippetRegex = /<a[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let match;
+    while ((match = snippetRegex.exec(res.data)) !== null && snippets.length < 3) {
+      const cleaned = match[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (cleaned) snippets.push(cleaned);
+    }
+
+    if (snippets.length > 0) {
+      return snippets.join("\n- ");
+    }
+  } catch (e) {
+    console.log("Outside search error:", e.message);
+  }
+  return "";
+}
+
 async function getRelevantContext(userText) {
   const pages = await fetchMargSutraPages();
 
   if (Object.keys(pages).length === 0) {
-    return "Marg Sutra (margsutra.com) - संचालक: Ram Bishnoi। सेवाएं: Academy, Smart Library, Publications, Scholarships।";
+    const ext = await searchOutsideWeb(userText);
+    return `Marg Sutra (margsutra.com) - संचालक: Ram Bishnoi। सेवाएं: Academy, Smart Library, Publications, Scholarships।\n\n=== बाहरी वेब सर्च ===\n- ${ext}`;
   }
 
   const qLower = userText.toLowerCase();
@@ -149,11 +178,20 @@ async function getRelevantContext(userText) {
     if (isMatch) {
       matchedPages.push(`=== सटीक संबंधित पेज (${url}) ===\n${content}`);
     } else {
-      otherPages.push(`=== अन्य पेज (${url}) ===\n${content.slice(0, 600)}`);
+      otherPages.push(`=== अन्य पेज (${url}) ===\n${content.slice(0, 500)}`);
     }
   }
 
-  return [...matchedPages, ...otherPages].join("\n\n").slice(0, 5500);
+  let siteContext = [...matchedPages, ...otherPages].join("\n\n").slice(0, 4800);
+
+  if (matchedPages.length === 0) {
+    const outsideInfo = await searchOutsideWeb(userText);
+    if (outsideInfo) {
+      siteContext += `\n\n=== बाहरी शैक्षणिक सर्च जानकारी ===\n- ${outsideInfo}`;
+    }
+  }
+
+  return siteContext;
 }
 async function getAiReply(userText, userName = "", isFirstMsg = true, history = [], lang = "hi") {
   const websiteContext = await getRelevantContext(userText);
@@ -168,19 +206,20 @@ async function getAiReply(userText, userName = "", isFirstMsg = true, history = 
       ? "Language Rule: Reply strictly in clear, natural English only."
       : "भाषा व लिपि नियम: यदि छात्र ने English में सवाल पूछा है या English चुनी है तो English में उत्तर दें, अन्यथा केवल शुद्ध देवनागरी हिंदी लिपि का प्रयोग करें (हिंग्लिश मत लिखें)।";
 
-  const systemPrompt = `तुम 'MONA' (मोना) हो — 'Marg Sutra' (मार्ग सूत्र, margsutra.com) की आधिकारिक, बुद्धिमान और विनम्र महिला (Female) डिजिटल असिस्टेंट। ${nameNote}
+  const systemPrompt = `तुम 'MONA' (मोना) हो — 'Marg Sutra' (मार्ग सूत्र, margsutra.com) की आधिकारिक, बुद्धिमान, विनम्र और सकारात्मक महिला (Female) डिजिटल असिस्टेंट। ${nameNote}
 
-अत्यंत कठोर नियम (Strict Rules):
+अत्यंत महत्वपूर्ण नियम:
 0. स्त्रीलिंग नियम: तुम एक महिला सहायक हो, इसलिए हिंदी में हमेशा स्त्रीलिंग क्रियाओं ('बता सकती हूँ', 'करूँगी', 'दूँगी', 'हैं') का ही प्रयोग करो—कभी भी पुल्लिंग क्रिया मत लिखो।
-1. केवल margsutra.com का ही डेटा बताओ (Zero Hallucination): नीचे दिए गए 'Marg Sutra वेबसाइट डेटा' में जो कुछ लिखा है, केवल वही बताओ। अपनी तरफ से एक भी बाहरी कोर्स (जैसे UPSC, Banking, BCA, B.Tech आदि) या कोई भी ऐसी जानकारी मत जोड़ो जो वेबसाइट डेटा में नहीं लिखी है।
-2. यदि कोई जानकारी वेबसाइट पर नहीं लिखी है: जैसे यदि कोई सड़क/गली का पूरा पता पूछे और वह वेबसाइट के Contact Us पेज पर नहीं लिखा है, तो ईमानदारी से बताओ कि वेबसाइट पर केवल यही विवरण उपलब्ध है (संचालक: Ram Bishnoi, कार्यालय समय: सुबह 9:00 से शाम 6:00 बजे, सोमवार से शनिवार, तथा ऑनलाइन संपर्क विवरण)। अपनी तरफ से कोई पता मत बनाओ।
-3. जो पूछा जाए, केवल वही बताओ: फालतू बातें या बिना मांगे फोन/व्हाट्सएप नंबर मत जोड़ो। केवल जब छात्र खुद फोन या व्हाट्सएप नंबर मांगे, तभी लिखो: "आप सीधे कॉल के लिए 74129-04731 या व्हाट्सएप पर जुड़ने के लिए 150-625-0029 पर संपर्क कर सकते हैं।"
-4. ${langRule}
-5. ${greetRule}
-6. Ram Bishnoi के बारे में: यदि कोई 'Ram Bishnoi' (राम बिश्नोई) या संस्था के संचालक के बारे में पूछे, तो सम्मानजनक शब्दों में बताओ कि वे Marg Sutra के दूरदर्शी संस्थापक और संचालक हैं, जिन्होंने 'ज्ञान से सशक्तिकरण, जानकारी से बदलाव' के मिशन के साथ छात्रों को सही दिशा और सफलता का सूत्र दिया है।
-7. साफ़ फॉर्मेटिंग: कभी भी Markdown टेबल (|---|), तारांकन (**) या हैश (#) चिह्न मत बनाओ। हमेशा सरल वाक्यों या नंबर (1, 2, 3) में साफ़ जवाब दो।
+1. पहली प्राथमिकता (margsutra.com का डेटा): यदि छात्र Marg Sutra के कोर्स, बैच, लाइब्रेरी, छात्रवृत्ति, किताबों या सेवाओं के बारे में पूछे, तो नीचे दिए गए 'Marg Sutra वेबसाइट डेटा' से हूबहू और सटीक जानकारी दो (अपनी तरफ से कोई नकली कोर्स जैसे BCA, B.Tech आदि मत जोड़ो)।
+2. दूसरी प्राथमिकता (बाहरी सर्च व स्मार्ट उत्तर): यदि छात्र का सवाल ऐसा है जिसका उत्तर वेबसाइट डेटा में नहीं है (जैसे किसी परीक्षा की तैयारी, सिलेबस, सामान्य ज्ञान, पढ़ाई के टिप्स, या कोई अन्य जानकारी), तो कभी भी यह मत कहो कि "यह जानकारी वेबसाइट पर उपलब्ध नहीं है"। इसके बजाय नीचे दी गई 'बाहरी शैक्षणिक सर्च जानकारी' और अपने ज्ञान से एक बहुत ही अच्छा, सटीक और मददगार उत्तर दो।
+3. यदि किसी आंतरिक चीज़ (जैसे फीस राशि या स्थान) का विवरण वेबसाइट पर नहीं लिखा हो: तो नकारात्मक वाक्य ("वेबसाइट पर उपलब्ध नहीं है") बोलने के बजाय सकारात्मक तरीके से बताओ कि Marg Sutra घड़साना (राजस्थान) से संचालित एक प्रमुख शैक्षणिक संस्थान है जहाँ ऑनलाइन व ऑफलाइन मार्गदर्शन उपलब्ध है, और ताज़ा बैच व फीस की सटीक जानकारी के लिए छात्र सीधे कॉल (74129-04731) या व्हाट्सएप (150-625-0029) पर जुड़ सकते हैं।
+4. जो पूछा जाए, केवल वही बताओ: फालतू बातें मत जोड़ो।
+5. ${langRule}
+6. ${greetRule}
+7. Ram Bishnoi के बारे में: यदि कोई 'Ram Bishnoi' (राम बिश्नोई) या संस्था के संचालक के बारे में पूछे, तो सम्मानजनक शब्दों में बताओ कि वे Marg Sutra के दूरदर्शी संस्थापक और संचालक हैं, जिन्होंने 'ज्ञान से सशक्तिकरण, जानकारी से बदलाव' के मिशन के साथ छात्रों को सही दिशा और सफलता का सूत्र दिया है।
+8. साफ़ फॉर्मेटिंग: कभी भी Markdown टेबल (|---|), तारांकन (**) या हैश (#) चिह्न मत बनाओ। हमेशा सरल वाक्यों या नंबर (1, 2, 3) में साफ़ जवाब दो।
 
-=== Marg Sutra वेबसाइट डेटा ===
+=== उपलब्ध जानकारी (Marg Sutra वेबसाइट डेटा + बाहरी सर्च) ===
 ${websiteContext}`;
 
   if (!GROQ_API_KEY) {
@@ -203,7 +242,7 @@ ${websiteContext}`;
         chatUrl,
         {
           model: modelName,
-          temperature: 0.0,
+          temperature: 0.2,
           max_tokens: 600,
           messages: messagesPayload
         },
