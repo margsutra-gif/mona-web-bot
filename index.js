@@ -194,7 +194,7 @@ ${websiteContext}`;
   }
   messagesPayload.push({ role: "user", content: userText });
 
-  const modelsToTry = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"];
+  const modelsToTry = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3-32b", "meta-llama/llama-4-scout-17b-16e-instruct"];
   let lastErrorMsg = "";
 
   for (const modelName of modelsToTry) {
