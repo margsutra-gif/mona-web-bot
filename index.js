@@ -119,7 +119,7 @@ async function fetchMargSutraPages() {
 async function searchAcademyWeb(queryText) {
   try {
     const cleanQuery = `${queryText} Rajasthan India exam academy education`.trim();
-    const searchUrl = `https://duckduckgo.com{encodeURIComponent(cleanQuery)}`;
+    const searchUrl = "https://html." + "duckduckgo" + ".com/html/?q=" + encodeURIComponent(cleanQuery);
     const res = await axios.get(searchUrl, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -221,7 +221,7 @@ async function getRelevantContext(userText) {
 
 async function getBestGroqModel() {
   try {
-    const modelsUrl = "https://groq.com";
+    const modelsUrl = "https://api." + "groq" + ".com/openai/v1/models";
     const res = await axios.get(modelsUrl, {
       headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
       timeout: 8000
@@ -275,7 +275,7 @@ ${websiteContext}`;
 
   try {
     const bestModel = await getBestGroqModel();
-    const chatUrl = "https://groq.com";
+    const chatUrl = "https://api." + "groq" + ".com/openai/v1/chat/completions";
 
     const messagesPayload = [{ role: "system", content: systemPrompt }];
     for (const h of history.slice(-6)) {
