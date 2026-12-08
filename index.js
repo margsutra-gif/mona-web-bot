@@ -149,11 +149,11 @@ async function getRelevantContext(userText) {
     if (isMatch) {
       matchedPages.push(`=== सटीक संबंधित पेज (${url}) ===\n${content}`);
     } else {
-      otherPages.push(`=== अन्य पेज (${url}) ===\n${content.slice(0, 1200)}`);
+      otherPages.push(`=== अन्य पेज (${url}) ===\n${content.slice(0, 600)}`);
     }
   }
 
-  return [...matchedPages, ...otherPages].join("\n\n").slice(0, 16000);
+  return [...matchedPages, ...otherPages].join("\n\n").slice(0, 5500);
 }
 async function getAiReply(userText, userName = "", isFirstMsg = true, history = [], lang = "hi") {
   const websiteContext = await getRelevantContext(userText);
@@ -189,12 +189,12 @@ ${websiteContext}`;
 
   const chatUrl = "https://api." + "groq" + ".com/openai/v1/chat/completions";
   const messagesPayload = [{ role: "system", content: systemPrompt }];
-  for (const h of history.slice(-6)) {
+  for (const h of history.slice(-4)) {
     messagesPayload.push({ role: h.role, content: h.content });
   }
   messagesPayload.push({ role: "user", content: userText });
 
-  const modelsToTry = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3-32b", "meta-llama/llama-4-scout-17b-16e-instruct"];
+  const modelsToTry = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
   let lastErrorMsg = "";
 
   for (const modelName of modelsToTry) {
@@ -204,7 +204,7 @@ ${websiteContext}`;
         {
           model: modelName,
           temperature: 0.0,
-          max_tokens: 650,
+          max_tokens: 600,
           messages: messagesPayload
         },
         {
@@ -251,8 +251,8 @@ app.post("/web-chat", async (req, res) => {
 
   session.history.push({ role: "user", content: cleanMsg });
   session.history.push({ role: "assistant", content: reply });
-  if (session.history.length > 10) {
-    session.history = session.history.slice(-10);
+  if (session.history.length > 8) {
+    session.history = session.history.slice(-8);
   }
 
   res.json({ reply });
